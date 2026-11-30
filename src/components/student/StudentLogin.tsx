@@ -444,7 +444,10 @@ export const StudentLogin: React.FC<StudentLoginProps> = ({
                   >
                     {activeExams.map((exam) => (
                       <option key={exam.id} value={exam.id}>
-                        {exam.subject} - {exam.title} ({exam.durationMinutes} Menit)
+                        {exam.title && exam.subject && exam.title.toLowerCase() !== exam.subject.toLowerCase()
+                          ? `${exam.title} — ${exam.subject}`
+                          : (exam.title || exam.subject)}{' '}
+                        ({exam.durationMinutes} Menit)
                       </option>
                     ))}
                   </select>
@@ -465,7 +468,7 @@ export const StudentLogin: React.FC<StudentLoginProps> = ({
                     Ujian Sudah Pernah Dikerjakan
                   </h4>
                   <p className="text-xs text-rose-700 dark:text-rose-300 mt-1 leading-relaxed">
-                    Paket ujian <strong>{currentExam?.subject}</strong> diatur hanya untuk <strong>1 kali pengerjaan</strong>. Lembar jawaban Anda telah tersimpan di sistem dan Anda tidak diizinkan mengerjakan ulang.
+                    Paket ujian <strong>{currentExam?.title || currentExam?.subject}</strong> diatur hanya untuk <strong>1 kali pengerjaan</strong>. Lembar jawaban Anda telah tersimpan di sistem dan Anda tidak diizinkan mengerjakan ulang.
                   </p>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 bg-white/80 dark:bg-slate-900/50 py-1.5 px-3 rounded-xl border border-rose-100 dark:border-rose-950 leading-relaxed">

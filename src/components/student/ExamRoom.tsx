@@ -1088,12 +1088,18 @@ export const ExamRoom: React.FC<ExamRoomProps> = ({
           </div>
           <div>
             <h2 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white truncate max-w-[200px] sm:max-w-md">
-              {exam.subject}
+              {exam.title || exam.subject}
             </h2>
             <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <span className="font-semibold text-slate-700 dark:text-slate-200">{studentData.name}</span>
               <span>&bull;</span>
               <span>{studentData.studentClass}</span>
+              {exam.title && exam.subject && exam.title.toLowerCase() !== exam.subject.toLowerCase() && (
+                <>
+                  <span>&bull;</span>
+                  <span className="truncate max-w-[160px] sm:max-w-xs">{exam.subject}</span>
+                </>
+              )}
             </div>
           </div>
         </div>

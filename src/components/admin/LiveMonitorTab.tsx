@@ -260,7 +260,7 @@ export const LiveMonitorTab: React.FC<LiveMonitorTabProps> = ({
 
   const handleResetAllLive = async () => {
     if (!currentExam) return;
-    if (!confirm(`Hapus dan reset seluruh sesi pantau aktif untuk paket "${currentExam.subject}"?`)) return;
+    if (!confirm(`Hapus dan reset seluruh sesi pantau aktif untuk paket "${currentExam.title || currentExam.subject}"?`)) return;
     await clearAllLiveSessionsForExam(currentExam.id);
   };
 
@@ -316,7 +316,10 @@ export const LiveMonitorTab: React.FC<LiveMonitorTabProps> = ({
               >
                 {exams.map((e) => (
                   <option key={e.id} value={e.id}>
-                    {e.subject} ({e.questions.length} Soal • Token: {e.token})
+                    {e.title && e.subject && e.title.toLowerCase() !== e.subject.toLowerCase()
+                      ? `${e.title} — ${e.subject}`
+                      : (e.title || e.subject)}{' '}
+                    ({e.questions.length} Soal • Token: {e.token})
                   </option>
                 ))}
               </select>

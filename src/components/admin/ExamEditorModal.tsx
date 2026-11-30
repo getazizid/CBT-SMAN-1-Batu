@@ -84,9 +84,27 @@ export const ExamEditorModal: React.FC<ExamEditorModalProps> = ({
 
   // Sync state whenever exam prop or isOpen changes so existing data is always loaded
   useEffect(() => {
+    const isGuru = currentAdmin?.role === 'Guru Pengampu';
+    const guruSubjects = (currentAdmin?.subjects && currentAdmin.subjects.length > 0)
+      ? currentAdmin.subjects.map((s) => s.trim()).filter(Boolean)
+      : (currentAdmin?.subject ? currentAdmin.subject.split(',').map((s) => s.trim()).filter(Boolean) : []);
+
     if (exam) {
       setTitle(exam.title || '');
-      setSubject(exam.subject || '');
+      if (isGuru && guruSubjects.length > 0) {
+        const matched = guruSubjects.find(
+          (gs) => gs.toLowerCase() === (exam.subject || '').trim().toLowerCase()
+        );
+        if (matched) {
+          setSubject(matched);
+        } else if (guruSubjects.length === 1) {
+          setSubject(guruSubjects[0]);
+        } else {
+          setSubject(exam.subject || guruSubjects[0]);
+        }
+      } else {
+        setSubject(exam.subject || '');
+      }
       setSelectedClasses(parseTargetClasses(exam.gradeClass));
       setAcademicYear(exam.academicYear || '2025/2026 Ganjil');
       setDurationMinutes(exam.durationMinutes || 90);
@@ -111,11 +129,6 @@ export const ExamEditorModal: React.FC<ExamEditorModalProps> = ({
       setDurationMinutes(90);
       setToken('BATU' + Math.floor(1000 + Math.random() * 9000));
       setPassingGrade(75);
-
-      const isGuru = currentAdmin?.role === 'Guru Pengampu';
-      const guruSubjects = (currentAdmin?.subjects && currentAdmin.subjects.length > 0)
-        ? currentAdmin.subjects
-        : (currentAdmin?.subject ? currentAdmin.subject.split(',').map((s) => s.trim()).filter(Boolean) : []);
 
       if (isGuru && guruSubjects.length > 0) {
         setSubject(guruSubjects[0]);
@@ -259,8 +272,25 @@ export const ExamEditorModal: React.FC<ExamEditorModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !subject.trim()) {
-      alert('Harap isi judul ujian dan mata pelajaran.');
+    let finalSubject = subject.trim();
+    if (currentAdmin?.role === 'Guru Pengampu') {
+      const guruSubjects = (currentAdmin.subjects && currentAdmin.subjects.length > 0)
+        ? currentAdmin.subjects.map((s) => s.trim()).filter(Boolean)
+        : (currentAdmin.subject ? currentAdmin.subject.split(',').map((s) => s.trim()).filter(Boolean) : []);
+      if (guruSubjects.length === 1) {
+        finalSubject = guruSubjects[0];
+      } else if (guruSubjects.length > 1) {
+        const matched = guruSubjects.find(
+          (gs) => gs.toLowerCase() === finalSubject.toLowerCase()
+        );
+        if (matched) {
+          finalSubject = matched;
+        }
+      }
+    }
+
+    if (!title.trim() || !finalSubject) {
+      alert('Harap isi nama paket soal dan mata pelajaran.');
       return;
     }
 
@@ -277,7 +307,7 @@ export const ExamEditorModal: React.FC<ExamEditorModalProps> = ({
     const saved: Exam = {
       id: exam?.id || `exam-${Date.now()}`,
       title: title.trim(),
-      subject: subject.trim(),
+      subject: finalSubject,
       gradeClass: formattedGradeClass,
       academicYear,
       durationMinutes: Number(durationMinutes),
@@ -366,13 +396,13 @@ export const ExamEditorModal: React.FC<ExamEditorModalProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Judul Ujian / Asesmen
+                    Nama Paket Soal / Judul Ujian
                   </label>
                   <input
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    placeholder="Contoh: Penilaian Sumatif Akhir Semester Karakter"
+                    placeholder="Contoh: UH 1 Berpikir Komputasional / PTS Matematika Kelas X"
                     required
                     className="w-full bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3.5 py-2 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
@@ -395,13 +425,17 @@ export const ExamEditorModal: React.FC<ExamEditorModalProps> = ({
                         ? currentAdmin.subjects
                         : (currentAdmin.subject ? currentAdmin.subject.split(',').map((s) => s.trim()).filter(Boolean) : []);
                       if (guruSubjects.length > 1) {
+                        const selectOptions =
+                          subject && !guruSubjects.some((gs) => gs.toLowerCase() === subject.trim().toLowerCase())
+                            ? [subject, ...guruSubjects]
+                            : guruSubjects;
                         return (
                           <select
                             value={subject}
                             onChange={(e) => setSubject(e.target.value)}
                             className="w-full bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white rounded-xl px-3.5 py-2 text-xs font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none"
                           >
-                            {guruSubjects.map((s) => (
+                            {selectOptions.map((s) => (
                               <option key={s} value={s}>{s}</option>
                             ))}
                           </select>

@@ -10,8 +10,10 @@ import { isFirebaseConfigured } from './firebase';
 import {
   LIVE_CHANNEL_NAME,
   clearAllSubmissionsFromFirestore,
+  deleteExamFromFirestore,
   deleteMultipleSubmissionsFromFirestore,
   resetStudentExamInFirestore,
+  saveExamToFirestore,
   saveSettingsToFirestore,
   saveSubmissionToFirestore,
   seedInitialFirestoreDataIfEmpty,
@@ -48,6 +50,7 @@ import {
   saveStoredEnforceWhitelist,
   saveStoredExams,
   saveStoredResetStudentAttempts,
+  saveStoredSelectedExamId,
   saveStoredStudents,
   saveStoredSubmissions,
   getStoredActiveRole,
@@ -343,6 +346,19 @@ export default function App() {
         if (remoteAccounts) {
           setAdminAccounts(remoteAccounts);
           saveStoredAdminAccounts(remoteAccounts);
+          setCurrentAdmin((prev) => {
+            if (!prev) return prev;
+            const updatedSelf = remoteAccounts.find(
+              (a) =>
+                a.id === prev.id ||
+                a.username.toLowerCase() === prev.username.toLowerCase()
+            );
+            if (updatedSelf) {
+              saveCurrentAdminSession(updatedSelf);
+              return updatedSelf;
+            }
+            return prev;
+          });
           setIsCloudConnected(true);
         }
       },
@@ -369,6 +385,27 @@ export default function App() {
     setExams(updated);
     saveStoredExams(updated);
     await syncAllExamsToFirestore(updated);
+  };
+
+  const handleSaveSingleExam = async (savedExam: Exam) => {
+    setExams((prev) => {
+      const exists = prev.some((e) => e.id === savedExam.id);
+      const updated = exists
+        ? prev.map((e) => (e.id === savedExam.id ? savedExam : e))
+        : [savedExam, ...prev];
+      saveStoredExams(updated);
+      return updated;
+    });
+    await saveExamToFirestore(savedExam);
+  };
+
+  const handleDeleteSingleExam = async (examId: string) => {
+    setExams((prev) => {
+      const updated = prev.filter((e) => e.id !== examId);
+      saveStoredExams(updated);
+      return updated;
+    });
+    await deleteExamFromFirestore(examId);
   };
 
   const handleUpdateSubmissions = async (updated: StudentExamSubmission[]) => {
@@ -464,6 +501,7 @@ export default function App() {
     saveCurrentAdminSession(null);
     saveStoredActiveRole('student');
     saveStoredAdminActiveTab(null);
+    saveStoredSelectedExamId(null);
     try {
       if (typeof window !== 'undefined' && window.location.hash) {
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -628,6 +666,8 @@ export default function App() {
             currentAdmin={currentAdmin}
             enforceWhitelist={enforceWhitelist}
             onUpdateExams={handleUpdateExams}
+            onSaveExam={handleSaveSingleExam}
+            onDeleteExam={handleDeleteSingleExam}
             onUpdateSubmissions={handleUpdateSubmissions}
             onResetStudentSubmission={handleResetStudentSubmission}
             onDeleteMultipleSubmissions={handleDeleteMultipleSubmissions}
