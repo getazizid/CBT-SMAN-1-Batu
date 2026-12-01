@@ -141,6 +141,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const isAdmin = currentAdmin?.role === 'Administrator' || !currentAdmin?.role;
   const isGuru = currentAdmin?.role === 'Guru Pengampu';
   const isProktor = currentAdmin?.role === 'Proktor';
+  const canToggleStudentStatus = isAdmin || isGuru;
 
   // Teacher subjects assigned to current user
   const teacherSubjects = React.useMemo(() => {
@@ -1204,6 +1205,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Student CRUD actions
   const handleSaveStudent = (saved: RegisteredStudent) => {
+    if (!isAdmin) return;
     const exists = students.some((s) => s.id === saved.id || s.nisn === saved.nisn);
     let updated: RegisteredStudent[];
     if (exists) {
@@ -1215,6 +1217,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const handleBatchImportStudents = (newStudents: RegisteredStudent[]) => {
+    if (!isAdmin) return;
     const existingNisns = new Set(students.map((s) => s.nisn));
     const toAdd = newStudents.filter((s) => !existingNisns.has(s.nisn));
     const updated = [...toAdd, ...students];
@@ -1222,11 +1225,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const handleToggleStudentActive = (studentId: string) => {
+    if (!canToggleStudentStatus) return;
     const updated = students.map((s) => (s.id === studentId ? { ...s, isActive: !s.isActive } : s));
     onUpdateStudents(updated);
   };
 
   const handleDeleteStudent = (studentId: string) => {
+    if (!isAdmin) return;
     if (confirm('Hapus siswa ini dari daftar peserta ujian terverifikasi?')) {
       const updated = students.filter((s) => s.id !== studentId);
       onUpdateStudents(updated);
@@ -1280,6 +1285,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const handleDeleteSelectedStudents = () => {
+    if (!isAdmin) return;
     if (selectedStudentIds.length === 0) return;
     if (
       confirm(
@@ -1294,6 +1300,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const handleDeleteAllStudents = () => {
+    if (!isAdmin) return;
     if (students.length === 0) {
       alert('Belum ada data siswa untuk dihapus.');
       return;
@@ -1309,6 +1316,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const handleBulkSetStudentStatus = (isActive: boolean) => {
+    if (!canToggleStudentStatus) return;
     if (selectedStudentIds.length === 0) return;
     const toUpdateSet = new Set(selectedStudentIds);
     const updated = students.map((s) =>
@@ -1769,7 +1777,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   ) : (
                     <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-semibold">
                       <Lock className="w-3.5 h-3.5" />
-                      <span>Mode Baca Siswa</span>
+                      <span>{isGuru ? 'Kelola Status Aktif/Nonaktif' : 'Mode Baca Siswa'}</span>
                     </div>
                   )}
                 </div>
@@ -2883,9 +2891,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <Lock className="w-4 h-4 text-amber-700 dark:text-amber-300" />
                   </div>
                   <div>
-                    <p className="font-bold">Hak Akses: Mode Hanya Baca (Read-Only)</p>
+                    <p className="font-bold">
+                      {isGuru
+                        ? 'Hak Akses Guru: Aktifkan / Nonaktifkan Siswa'
+                        : 'Hak Akses: Mode Hanya Baca (Read-Only)'}
+                    </p>
                     <p className="text-[11px] text-amber-700 dark:text-amber-300">
-                      Anda masuk sebagai <strong>{currentAdmin?.name} ({currentAdmin?.role})</strong>. Pengelolaan data siswa (tambah siswa, impor Excel, edit data, hapus, dan pembatasan whitelist) khusus dikelola oleh <strong>Administrator</strong>. Guru dapat melihat data & riwayat siswa.
+                      {isGuru ? (
+                        <>
+                          Anda masuk sebagai <strong>{currentAdmin?.name} ({currentAdmin?.role})</strong>. Guru dapat <strong>mengaktifkan dan menonaktifkan</strong> akses login siswa (satuan atau massal), sedangkan tambah, impor, edit, <strong>hapus data siswa</strong>, dan pengaturan whitelist dikelola oleh <strong>Administrator</strong>.
+                        </>
+                      ) : (
+                        <>
+                          Anda masuk sebagai <strong>{currentAdmin?.name} ({currentAdmin?.role})</strong>. Pengelolaan data siswa (tambah siswa, impor Excel, edit data, hapus, dan pembatasan whitelist) khusus dikelola oleh <strong>Administrator</strong>.
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -3080,8 +3100,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                {/* Bulk Selection Action Bar (Hanya Administrator) */}
-                {isAdmin && selectedStudentIds.length > 0 && (
+                {/* Bulk Selection Action Bar (Administrator: Hapus/Status, Guru: Status Aktif/Nonaktif) */}
+                {canToggleStudentStatus && selectedStudentIds.length > 0 && (
                   <div className="bg-blue-50/90 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 animate-in fade-in duration-200">
                     <div className="flex items-center gap-2 text-xs font-bold text-blue-950 dark:text-blue-300">
                       <CheckSquare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
@@ -3100,13 +3120,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        onClick={handleDeleteSelectedStudents}
-                        className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs px-3 py-1.5 rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Hapus Terpilih ({selectedStudentIds.length})</span>
-                      </button>
+                      {isAdmin && (
+                        <button
+                          onClick={handleDeleteSelectedStudents}
+                          className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs px-3 py-1.5 rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Hapus Terpilih ({selectedStudentIds.length})</span>
+                        </button>
+                      )}
 
                       <button
                         onClick={() => handleBulkSetStudentStatus(true)}
@@ -3141,7 +3163,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-700">
-                        {isAdmin && (
+                        {canToggleStudentStatus && (
                           <th className="py-3 px-3 text-center w-10">
                             <input
                               type="checkbox"
@@ -3173,7 +3195,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 isChecked ? 'bg-blue-50/60 dark:bg-blue-950/40' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/50'
                               }`}
                             >
-                              {isAdmin && (
+                              {canToggleStudentStatus && (
                                 <td className="py-3 px-3 text-center w-10">
                                   <input
                                     type="checkbox"
@@ -3208,7 +3230,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 )}
                               </td>
                               <td className="py-3 px-3.5 text-center">
-                                {isAdmin ? (
+                                {canToggleStudentStatus ? (
                                   <button
                                     onClick={() => handleToggleStudentActive(std.id)}
                                     className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] border cursor-pointer transition-colors ${
@@ -3254,7 +3276,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     </button>
                                   </div>
                                 ) : (
-                                  <div className="flex items-center justify-center">
+                                  <div className="flex items-center justify-center gap-1.5">
+                                    {isGuru && (
+                                      <button
+                                        onClick={() => handleToggleStudentActive(std.id)}
+                                        className={`px-2.5 py-1 rounded-xl border transition-colors cursor-pointer text-[11px] font-bold ${
+                                          std.isActive
+                                            ? 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 border-rose-200 dark:border-rose-800'
+                                            : 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border-emerald-200 dark:border-emerald-800'
+                                        }`}
+                                        title={std.isActive ? 'Nonaktifkan siswa ini' : 'Aktifkan siswa ini'}
+                                      >
+                                        {std.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                                      </button>
+                                    )}
                                     <button
                                       onClick={() => {
                                         setEditingStudent(std);
@@ -3274,7 +3309,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         })
                       ) : (
                         <tr>
-                          <td colSpan={isAdmin ? 8 : 7} className="text-center py-8 text-slate-400 dark:text-slate-500">
+                          <td colSpan={canToggleStudentStatus ? 8 : 7} className="text-center py-8 text-slate-400 dark:text-slate-500">
                             Tidak ada siswa yang sesuai dengan filter pencarian.
                           </td>
                         </tr>
