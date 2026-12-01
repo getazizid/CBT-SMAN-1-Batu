@@ -208,6 +208,15 @@ export default function App() {
         if (remoteExams) {
           setExams(remoteExams);
           saveStoredExams(remoteExams);
+          setStudentFlow((prev) => {
+            if (prev.phase !== 'exam' || !prev.activeExam) return prev;
+            const updatedActiveExam = remoteExams.find((e) => e.id === prev.activeExam?.id);
+            if (!updatedActiveExam) return prev;
+            return {
+              ...prev,
+              activeExam: updatedActiveExam,
+            };
+          });
           setIsCloudConnected(true);
         }
       },
@@ -565,24 +574,26 @@ export default function App() {
     });
   };
 
-  // Student Submits Exam
-  const handleExamSubmit = async (submission: StudentExamSubmission) => {
+  // Student Submits Exam (non-blocking: immediate local save + UI transition, Firestore sync in background)
+  const handleExamSubmit = (submission: StudentExamSubmission) => {
     saveStoredActiveStudentSession(null);
 
     // 1. Save to localStorage
     addStudentSubmission(submission);
-    
-    // 2. Save directly to Cloud Firestore in real-time
-    await saveSubmissionToFirestore(submission);
 
-    const updatedSubmissions = [submission, ...submissions];
-    setSubmissions(updatedSubmissions);
+    // 2. Update UI state & show result immediately without waiting for Firestore
+    setSubmissions((prev) => [submission, ...prev]);
 
     setStudentFlow((prev) => ({
       ...prev,
       phase: 'result',
       latestSubmission: submission,
     }));
+
+    // 3. Sync to Cloud Firestore in background so quota/network issues never block submit
+    saveSubmissionToFirestore(submission).catch((err) => {
+      console.warn('Background Firestore submission sync failed (saved locally):', err);
+    });
   };
 
   // Student Returns to Login / Home
