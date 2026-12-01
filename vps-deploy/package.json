@@ -1,0 +1,14 @@
+{
+  "name": "cbt-sman1-batu-vps",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "mysql2": "^3.14.0"
+  }
+}

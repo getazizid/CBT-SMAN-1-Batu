@@ -11,7 +11,8 @@ import {
   where,
   Unsubscribe,
 } from 'firebase/firestore';
-import { db, isFirebaseConfigured } from '../firebase';
+import { db, isFirebaseConfigured, isVpsBackend } from '../firebase';
+import * as vpsApi from './vpsApiService';
 import { AdminAccount, Exam, LiveStudentSession, RegisteredStudent, StudentExamSubmission } from '../types';
 import {
   INITIAL_ADMIN_ACCOUNTS,
@@ -33,6 +34,10 @@ export const COLLECTIONS = {
 
 
 export const syncMissingInitialStudentsToFirestore = async (): Promise<void> => {
+  if (isVpsBackend()) {
+    await vpsApi.seedInitialVpsDataIfEmpty();
+    return;
+  }
   if (!db || !isFirebaseConfigured()) return;
   try {
     const studentsSnap = await getDocs(collection(db, COLLECTIONS.STUDENTS));
@@ -66,6 +71,7 @@ export const syncMissingInitialStudentsToFirestore = async (): Promise<void> => 
  * Preserves user-edited admin accounts and prevents reverting.
  */
 export const seedInitialFirestoreDataIfEmpty = async (): Promise<boolean> => {
+  if (isVpsBackend()) return vpsApi.seedInitialVpsDataIfEmpty();
   if (!db || !isFirebaseConfigured()) return false;
 
   try {
@@ -148,6 +154,7 @@ export const subscribeToExams = (
   onUpdate: (exams: Exam[]) => void,
   onError?: (error: Error) => void
 ): Unsubscribe | null => {
+  if (isVpsBackend()) return vpsApi.subscribeToExamsVps(onUpdate, onError);
   if (!db || !isFirebaseConfigured()) return null;
 
   try {
@@ -194,6 +201,7 @@ export const cleanForFirestore = <T>(obj: T): T => {
 };
 
 export const saveExamToFirestore = async (exam: Exam): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.saveExamVps(exam);
   if (!db || !isFirebaseConfigured()) return;
   try {
     await setDoc(doc(db, COLLECTIONS.EXAMS, exam.id), cleanForFirestore(exam));
@@ -203,6 +211,7 @@ export const saveExamToFirestore = async (exam: Exam): Promise<void> => {
 };
 
 export const syncAllExamsToFirestore = async (exams: Exam[]): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.syncAllExamsVps(exams);
   if (!db || !isFirebaseConfigured()) return;
   try {
     const existingSnap = await getDocs(collection(db, COLLECTIONS.EXAMS));
@@ -228,6 +237,7 @@ export const syncAllExamsToFirestore = async (exams: Exam[]): Promise<void> => {
 };
 
 export const deleteExamFromFirestore = async (examId: string): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.deleteExamVps(examId);
   if (!db || !isFirebaseConfigured()) return;
   try {
     await deleteDoc(doc(db, COLLECTIONS.EXAMS, examId));
@@ -243,6 +253,7 @@ export const subscribeToSubmissions = (
   onUpdate: (submissions: StudentExamSubmission[]) => void,
   onError?: (error: Error) => void
 ): Unsubscribe | null => {
+  if (isVpsBackend()) return vpsApi.subscribeToSubmissionsVps(onUpdate, onError);
   if (!db || !isFirebaseConfigured()) return null;
 
   try {
@@ -294,6 +305,7 @@ export const subscribeToExamResets = (
   onUpdate: (resets: ExamResetSyncData) => void,
   onError?: (error: Error) => void
 ): Unsubscribe | null => {
+  if (isVpsBackend()) return vpsApi.subscribeToExamResetsVps(onUpdate, onError);
   if (!db || !isFirebaseConfigured()) return null;
   try {
     const docRef = doc(db, COLLECTIONS.SETTINGS, 'resets');
@@ -319,6 +331,7 @@ export const subscribeToExamResets = (
 };
 
 export const saveSubmissionToFirestore = async (submission: StudentExamSubmission): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.saveSubmissionVps(submission);
   if (!db || !isFirebaseConfigured()) return;
   try {
     await setDoc(doc(db, COLLECTIONS.SUBMISSIONS, submission.id), cleanForFirestore(submission));
@@ -328,6 +341,7 @@ export const saveSubmissionToFirestore = async (submission: StudentExamSubmissio
 };
 
 export const syncAllSubmissionsToFirestore = async (submissions: StudentExamSubmission[]): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.syncAllSubmissionsVps(submissions);
   if (!db || !isFirebaseConfigured()) return;
   try {
     const existingSnap = await getDocs(collection(db, COLLECTIONS.SUBMISSIONS));
@@ -351,6 +365,7 @@ export const syncAllSubmissionsToFirestore = async (submissions: StudentExamSubm
 };
 
 export const deleteSubmissionFromFirestore = async (submissionId: string): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.deleteSubmissionVps(submissionId);
   if (!db || !isFirebaseConfigured()) return;
   try {
     await deleteDoc(doc(db, COLLECTIONS.SUBMISSIONS, submissionId));
@@ -371,6 +386,7 @@ export const resetStudentExamInFirestore = async (
   studentNisn: string,
   examId: string
 ): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.resetStudentExamVps(submissionId, studentNisn, examId);
   const cleanNisn = (studentNisn || '').trim().toLowerCase();
   const cleanExamId = (examId || '').trim();
   const normExamId = cleanExamId.replace('exam-ct-informatika-30', 'exam-ct-inf-x-30');
@@ -454,6 +470,7 @@ export const resetStudentExamInFirestore = async (
 export const deleteMultipleSubmissionsFromFirestore = async (
   submissionsToDelete: StudentExamSubmission[]
 ): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.deleteMultipleSubmissionsVps(submissionsToDelete);
   if (!submissionsToDelete || submissionsToDelete.length === 0) return;
 
   const toDeleteIds = submissionsToDelete.map((s) => s.id);
@@ -527,6 +544,7 @@ export const deleteMultipleSubmissionsFromFirestore = async (
 export const clearAllSubmissionsFromFirestore = async (
   currentSubmissions: StudentExamSubmission[]
 ): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.clearAllSubmissionsVps(currentSubmissions);
   if (!db || !isFirebaseConfigured()) return;
   try {
     const subsSnap = await getDocs(collection(db, COLLECTIONS.SUBMISSIONS));
@@ -583,6 +601,7 @@ export const subscribeToStudents = (
   onUpdate: (students: RegisteredStudent[]) => void,
   onError?: (error: Error) => void
 ): Unsubscribe | null => {
+  if (isVpsBackend()) return vpsApi.subscribeToStudentsVps(onUpdate, onError);
   if (!db || !isFirebaseConfigured()) return null;
 
   try {
@@ -612,6 +631,7 @@ export const subscribeToStudents = (
 };
 
 export const saveStudentToFirestore = async (student: RegisteredStudent): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.saveStudentVps(student);
   if (!db || !isFirebaseConfigured()) return;
   try {
     await setDoc(doc(db, COLLECTIONS.STUDENTS, student.id), cleanForFirestore(student));
@@ -621,6 +641,7 @@ export const saveStudentToFirestore = async (student: RegisteredStudent): Promis
 };
 
 export const syncAllStudentsToFirestore = async (students: RegisteredStudent[]): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.syncAllStudentsVps(students);
   if (!db || !isFirebaseConfigured()) return;
   try {
     const existingSnap = await getDocs(collection(db, COLLECTIONS.STUDENTS));
@@ -659,6 +680,7 @@ export const syncAllStudentsToFirestore = async (students: RegisteredStudent[]):
 };
 
 export const deleteStudentFromFirestore = async (studentId: string): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.deleteStudentVps(studentId);
   if (!db || !isFirebaseConfigured()) return;
   try {
     await deleteDoc(doc(db, COLLECTIONS.STUDENTS, studentId));
@@ -674,6 +696,7 @@ export const subscribeToAdminAccounts = (
   onUpdate: (accounts: AdminAccount[]) => void,
   onError?: (error: Error) => void
 ): Unsubscribe | null => {
+  if (isVpsBackend()) return vpsApi.subscribeToAdminAccountsVps(onUpdate, onError);
   if (!db || !isFirebaseConfigured()) return null;
 
   try {
@@ -702,6 +725,7 @@ export const subscribeToAdminAccounts = (
 };
 
 export const saveAdminAccountToFirestore = async (account: AdminAccount): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.saveAdminAccountVps(account);
   if (!db || !isFirebaseConfigured()) return;
   try {
     await setDoc(doc(db, COLLECTIONS.ADMIN_ACCOUNTS, account.id), cleanForFirestore(account));
@@ -711,6 +735,7 @@ export const saveAdminAccountToFirestore = async (account: AdminAccount): Promis
 };
 
 export const syncAllAdminAccountsToFirestore = async (accounts: AdminAccount[]): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.syncAllAdminAccountsVps(accounts);
   if (!db || !isFirebaseConfigured()) return;
   try {
     const existingSnap = await getDocs(collection(db, COLLECTIONS.ADMIN_ACCOUNTS));
@@ -734,6 +759,7 @@ export const syncAllAdminAccountsToFirestore = async (accounts: AdminAccount[]):
 };
 
 export const deleteAdminAccountFromFirestore = async (accountId: string): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.deleteAdminAccountVps(accountId);
   if (!db || !isFirebaseConfigured()) return;
   try {
     await deleteDoc(doc(db, COLLECTIONS.ADMIN_ACCOUNTS, accountId));
@@ -748,6 +774,7 @@ export const deleteAdminAccountFromFirestore = async (accountId: string): Promis
 export const subscribeToSettings = (
   onUpdate: (settings: { enforceWhitelist: boolean }) => void
 ): Unsubscribe | null => {
+  if (isVpsBackend()) return vpsApi.subscribeToSettingsVps(onUpdate);
   if (!db || !isFirebaseConfigured()) return null;
 
   try {
@@ -773,6 +800,7 @@ export const subscribeToSettings = (
 };
 
 export const saveSettingsToFirestore = async (settings: { enforceWhitelist: boolean }): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.saveSettingsVps(settings);
   if (!db || !isFirebaseConfigured()) return;
   try {
     await setDoc(doc(db, COLLECTIONS.SETTINGS, 'general'), cleanForFirestore({
@@ -797,6 +825,7 @@ export const saveSettingsToFirestore = async (settings: { enforceWhitelist: bool
  * Dual-syncs to Firestore (cbt_settings collection) and local BroadcastChannel.
  */
 export const saveLiveSessionToFirestore = async (session: LiveStudentSession): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.saveLiveSessionVps(session);
   // 1. Broadcast locally immediately (instant cross-tab sync)
   try {
     const bc = getBroadcastChannel();
@@ -830,6 +859,7 @@ export const subscribeToLiveSessions = (
   onUpdate: (sessions: LiveStudentSession[]) => void,
   onError?: (error: Error) => void
 ): Unsubscribe => {
+  if (isVpsBackend()) return vpsApi.subscribeToLiveSessionsVps(examId, onUpdate, onError);
   const sessionsMap: Record<string, LiveStudentSession> = {};
 
   const emitSorted = () => {
@@ -937,6 +967,7 @@ export const subscribeToLiveSessions = (
  * Remove live session after student successfully submits
  */
 export const deleteLiveSessionFromFirestore = async (sessionId: string): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.deleteLiveSessionVps(sessionId);
   try {
     localStorage.removeItem(`cbt_live_session_${sessionId}`);
     const bc = getBroadcastChannel();
@@ -961,6 +992,7 @@ export const deleteLiveSessionFromFirestore = async (sessionId: string): Promise
  * Clear all live sessions for an exam (used by Proktor to reset session)
  */
 export const clearAllLiveSessionsForExam = async (examId: string): Promise<void> => {
+  if (isVpsBackend()) return vpsApi.clearAllLiveSessionsForExamVps(examId);
   if (!db || !isFirebaseConfigured()) return;
   try {
     const colRef = collection(db, COLLECTIONS.SETTINGS);

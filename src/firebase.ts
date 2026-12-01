@@ -12,7 +12,12 @@ export const firebaseConfig = {
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || 'G-PTL9WPNV8J',
 };
 
+export const isVpsBackend = (): boolean => {
+  return import.meta.env.VITE_BACKEND_MODE === 'vps';
+};
+
 export const isFirebaseConfigured = (): boolean => {
+  if (isVpsBackend()) return true;
   return Boolean(
     firebaseConfig.apiKey &&
     firebaseConfig.projectId &&
@@ -20,9 +25,15 @@ export const isFirebaseConfigured = (): boolean => {
   );
 };
 
+const shouldInitFirebase = !isVpsBackend() && Boolean(
+  firebaseConfig.apiKey &&
+  firebaseConfig.projectId &&
+  firebaseConfig.appId
+);
+
 export const app = getApps().length > 0 
   ? getApp() 
-  : (isFirebaseConfigured() ? initializeApp(firebaseConfig) : null);
+  : (shouldInitFirebase ? initializeApp(firebaseConfig) : null);
 
 export const db: Firestore | null = app ? getFirestore(app) : null;
 
